@@ -209,6 +209,14 @@ img{max-width:100%}
       <p class="muted small">Die Schritte zählt dein iPhone in der Health-App. Eine Web-App darf diese Daten nicht auslesen, deshalb trägst du die Zahl hier ein.</p>
     </article>
 
+    <article class="card" aria-labelledby="h-import">
+      <div class="card-head"><h2 id="h-import">Aus Screenshot übernehmen</h2><span class="tag" style="color:var(--accent)">Apple Watch · Oura</span></div>
+      <p class="muted small" id="imp-intro">Lade einen Screenshot aus der Fitness-, Health- oder Oura-App hoch. Schritte, Trainings und Aktivkalorien werden ausgelesen, du prüfst sie und übernimmst sie.</p>
+      <label class="btn" for="imp-file" style="text-align:center;display:block" id="imp-btn">Screenshot auswählen</label>
+      <input type="file" id="imp-file" accept="image/*" hidden>
+      <div id="imp-review" class="stack" style="gap:10px" hidden></div>
+    </article>
+
     <article class="card" aria-labelledby="h-act">
       <div class="card-head"><h2 id="h-act">Aktivitäten</h2><span class="tag num" id="act-sum" style="color:var(--energy)"></span></div>
       <ul class="act-list" id="act-list"></ul>
@@ -332,6 +340,12 @@ img{max-width:100%}
         <label class="f">Periodendauer (Tage)<input type="number" inputmode="numeric" id="period-len" min="2" max="10"></label>
       </div>
       <label class="f">Zykluslänge (leer = automatisch berechnen)<input type="number" inputmode="numeric" id="cycle-len" min="18" max="45" placeholder="automatisch"></label>
+    </article>
+    <article class="card">
+      <h2>Screenshot-Import</h2>
+      <p class="muted small">Der Screenshot wird zum Auslesen an deinen eigenen Server (Supabase) und von dort an Claude geschickt. Gespeichert wird er dort nicht.</p>
+      <label class="f">Server-Adresse<input type="url" id="imp-url" placeholder="https://….supabase.co/functions/v1/screenshot-import" autocomplete="off"></label>
+      <label class="f">Zugangscode<input type="password" id="imp-code" autocomplete="off" placeholder="wie in Supabase hinterlegt"></label>
     </article>
     <article class="card" id="reminders">
       <h2>Erinnerungen aufs iPhone</h2>
@@ -605,18 +619,20 @@ function addPeriod(k){
 function ageYears(b,onKey){ b=b===undefined?S.settings.birth:b; if(!b) return null; const t=parse(onKey||todayKey()), d=parse(b); let a=t.getFullYear()-d.getFullYear(); if(t.getMonth()<d.getMonth()||(t.getMonth()===d.getMonth()&&t.getDate()<d.getDate())) a--; return a; }
 function bodyOk(){ const st=S.settings; return st.height>0 && st.weight>0 && ageYears()!=null && ageYears()>=10 && (st.sex==="w"||st.sex==="m"); }
 function bmr(){ const st=S.settings; return 10*st.weight + 6.25*st.height - 5*ageYears() + (st.sex==="m"?5:-161); }
-function actKcal(a){ const w=Number(S.settings.weight)||0; return Math.max(0,(a.met-1))*w*(a.min/60); }
+function actKcal(a){ if(a.kcal!=null) return a.kcal; const w=Number(S.settings.weight)||0; return Math.max(0,(a.met-1))*w*(a.min/60); }
 function stepKcal(d){ const w=Number(S.settings.weight)||0; const sportSteps=(d.acts||[]).reduce((s,a)=>s+(a.steps||0),0); const st=Math.max(0,(d.steps||0)-sportSteps); return (st/100)/60*(3-1)*w; }
 function fmtDur(min){ const h=Math.floor(min/60), m=min%60; return (h?h+" Std. ":"")+(m||!h?m+" Min.":"").trim(); }
 function bodyFor(k){ const d=S.days[k]; const b=(d&&d.body)||S.settings; return {height:b.height,weight:b.weight,birth:b.birth,sex:b.sex}; }
 function energyFor(k){
   const b=bodyFor(k), d=S.days[k]||{steps:0,acts:[]}, age=ageYears(b.birth,k);
   if(!(b.height>0&&b.weight>0&&age!=null&&(b.sex==="w"||b.sex==="m"))) return null;
-  const base=(10*b.weight+6.25*b.height-5*age+(b.sex==="m"?5:-161))*1.2;
+  const bmrV=10*b.weight+6.25*b.height-5*age+(b.sex==="m"?5:-161);
+  if(d.deviceKcal!=null) return {device:true,bmr:bmrV,base:bmrV,steps:0,act:d.deviceKcal,total:bmrV+d.deviceKcal};
+  const base=bmrV*1.2;
   const acts=(d.acts||[]); const sportSteps=acts.reduce((s,a)=>s+(a.steps||0),0);
   const steps=(Math.max(0,(d.steps||0)-sportSteps)/100)/60*2*b.weight;
-  const act=acts.reduce((s,a)=>s+Math.max(0,a.met-1)*b.weight*(a.min/60),0);
-  return {base,steps,act,total:base+steps+act};
+  const act=acts.reduce((s,a)=>s+(a.kcal!=null?a.kcal:Math.max(0,a.met-1)*b.weight*(a.min/60)),0);
+  return {device:false,bmr:bmrV,base,steps,act,total:base+steps+act};
 }
 function renderActs(){
   const d=day(), ul=$("act-list"); ul.textContent="";
@@ -625,7 +641,7 @@ function renderActs(){
     const box=document.createElement("div"); box.className="grow";
     const n=document.createElement("div"); n.style.fontWeight="600"; n.textContent=a.name;
     const m=document.createElement("div"); m.className="meta num";
-    m.textContent=fmtDur(a.min)+" · "+String(a.met).replace(".",",")+" MET"+(a.steps?" · "+nf(a.steps)+" Schritte abgezogen":"");
+    m.textContent=fmtDur(a.min)+" · "+(a.kcal!=null?"kcal laut Uhr/Ring":String(a.met).replace(".",",")+" MET")+(a.steps?" · "+nf(a.steps)+" Schritte abgezogen":"");
     box.append(n,m);
     const k=document.createElement("b"); k.className="num"; k.style.color="var(--energy)"; k.textContent=S.settings.weight?"+"+nf(actKcal(a))+" kcal":"";
     const x=document.createElement("button"); x.className="x"; x.textContent="×"; x.setAttribute("aria-label",a.name+" löschen");
@@ -653,22 +669,103 @@ function renderEnergy(){
     const a=document.createElement("a"); a.href="#einstellungen"; a.className="btn ghost"; a.style.textDecoration="none"; a.style.textAlign="center"; a.textContent="Körperdaten eintragen";
     box.append(p,a); return;
   }
-  const d=day(), base=bmr()*1.2, st=stepKcal(d), ac=d.acts.reduce((s,a)=>s+actKcal(a),0), tot=base+st+ac;
+  const d=day(), E=energyFor(todayKey()), base=E.base, st=E.steps, ac=E.act, tot=E.total;
   const head=document.createElement("div"); head.className="kcal-total";
   const big=document.createElement("span"); big.className="big num"; big.textContent=nf(tot);
   const u=document.createElement("span"); u.className="muted"; u.textContent="kcal insgesamt";
   head.append(big,u);
   const bar=document.createElement("div"); bar.className="split"; bar.setAttribute("aria-hidden","true");
   const rows=document.createElement("div"); rows.className="krows";
-  [["Grundbedarf (Grundumsatz "+nf(bmr())+" × 1,2)",base,"var(--accent)"],["Schritte",st,"var(--steps)"],["Aktivitäten",ac,"var(--energy)"]].forEach(([l,v,c])=>{
+  (E.device ? [["Grundumsatz",base,"var(--accent)"],["Aktivkalorien laut Uhr/Ring",ac,"var(--energy)"]]
+    : [["Grundbedarf (Grundumsatz "+nf(E.bmr)+" × 1,2)",base,"var(--accent)"],["Schritte",st,"var(--steps)"],["Aktivitäten",ac,"var(--energy)"]]).forEach(([l,v,c])=>{
     const sp=document.createElement("span"); sp.style.width=(v/tot*100)+"%"; sp.style.background=c; bar.appendChild(sp);
     const i=document.createElement("i"); i.style.background=c;
     const t=document.createElement("span"); t.textContent=l;
     const b=document.createElement("b"); b.textContent=nf(v)+" kcal";
     rows.append(i,t,b);
   });
-  const note=document.createElement("p"); note.className="muted small"; note.textContent="Durchschnittliche Schätzung aus deinen Körperdaten. Wie gerechnet wird, steht unter Einstellungen → Körperdaten.";
+  const note=document.createElement("p"); note.className="muted small";
+  note.textContent = E.device ? "Gemessene Aktivkalorien deiner Uhr bzw. deines Rings plus Grundumsatz, wie Apple und Oura den Gesamtverbrauch bilden. Die Schätzung aus Schritten und Sport wird dafür nicht dazugezählt." : "Durchschnittliche Schätzung aus deinen Körperdaten. Wie gerechnet wird, steht unter Einstellungen → Körperdaten.";
   box.append(head,bar,rows,note);
+  if(E.device){ const b=document.createElement("button"); b.className="btn ghost sm"; b.type="button"; b.textContent="Gemessene Kalorien entfernen, wieder schätzen";
+    b.onclick=()=>{ delete d.deviceKcal; persist("d-"+todayKey()); renderAll(); toast("Wieder mit Schätzung"); }; box.appendChild(b); }
+}
+
+/* ---------- Screenshot-Import ---------- */
+const IMP_LS="tagesbalance-import";
+function impCfg(){ try{ return JSON.parse(localStorage.getItem(IMP_LS)||"{}"); }catch(e){ return {}; } }
+function impSave(c){ try{ localStorage.setItem(IMP_LS,JSON.stringify(c)); }catch(e){} }
+function shrink(file){
+  return new Promise((res,rej)=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{ const max=1568, sc=Math.min(1,max/Math.max(img.width,img.height));
+      const c=document.createElement("canvas"); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+      res(c.toDataURL("image/jpeg",0.85).split(",")[1]); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error("Das Bild konnte nicht geöffnet werden.")); };
+    img.src=url;
+  });
+}
+function impStatus(text,busy){ const r=$("imp-review"); r.hidden=false; r.textContent=""; const p=document.createElement("p"); p.className=busy?"muted":"small"; p.style.color=busy?"":"var(--warn)"; p.textContent=text; r.appendChild(p); }
+async function runImport(file){
+  const cfg=impCfg();
+  if(!cfg.url||!cfg.code){ impStatus("Trag zuerst unter Einstellungen → Screenshot-Import die Server-Adresse und den Zugangscode ein.",false); return; }
+  impStatus("Screenshot wird ausgelesen …",true); $("imp-btn").textContent="Wird ausgelesen …";
+  try{
+    const image=await shrink(file);
+    const activities=Object.values(ACT_BY).map(a=>({code:a.code,name:a.name}));
+    const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"application/json","x-access-code":cfg.code},body:JSON.stringify({image,media_type:"image/jpeg",activities})});
+    let data=null; try{ data=await r.json(); }catch(e){}
+    if(!r.ok) throw new Error((data&&data.error)||("Der Server antwortet mit Fehler "+r.status+"."));
+    showReview(data);
+  }catch(e){ impStatus((e&&e.message&&e.message!=="Failed to fetch")?e.message:"Der Server ist nicht erreichbar. Prüfe die Adresse und deine Internetverbindung.",false); }
+  finally{ $("imp-btn").textContent="Screenshot auswählen"; $("imp-file").value=""; }
+}
+function showReview(res){
+  const r=$("imp-review"); r.hidden=false; r.textContent="";
+  const head=document.createElement("p"); head.className="small muted"; head.textContent="Erkannt"+(res.source?" aus "+res.source:"")+". Prüfe die Werte, bevor du sie übernimmst.";
+  r.appendChild(head);
+  const dateL=document.createElement("label"); dateL.className="f"; dateL.textContent="Für welchen Tag";
+  const date=document.createElement("input"); date.type="date"; date.id="imp-date"; date.max=todayKey();
+  date.value=(res.date&&/^\d{4}-\d{2}-\d{2}$/.test(res.date)&&res.date<=todayKey())?res.date:todayKey(); dateL.appendChild(date); r.appendChild(dateL);
+  const rows=[];
+  const addCheck=(label,inputType,val,id)=>{ const w=document.createElement("div"); w.className="row";
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=true; cb.style.cssText="width:22px;height:22px;min-height:0;flex:none"; cb.id=id+"-on"; cb.setAttribute("aria-label",label+" übernehmen");
+    const l=document.createElement("label"); l.className="f grow"; l.textContent=label; const i=document.createElement("input"); i.type=inputType; i.inputMode="numeric"; i.id=id; i.value=val; l.appendChild(i);
+    w.append(cb,l); r.appendChild(w); return {cb,i}; };
+  const steps = res.steps!=null ? addCheck("Schritte","number",res.steps,"imp-steps") : null;
+  const kcal = res.active_kcal!=null ? addCheck("Aktivkalorien (kcal)","number",res.active_kcal,"imp-kcal") : null;
+  (res.workouts||[]).forEach((w,idx)=>{
+    const box=document.createElement("div"); box.className="stack"; box.style.cssText="gap:6px;background:var(--sunk);border-radius:12px;padding:10px";
+    const top=document.createElement("div"); top.className="row";
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!w.duration_minutes; cb.style.cssText="width:22px;height:22px;min-height:0;flex:none"; cb.setAttribute("aria-label","Training übernehmen");
+    const t=document.createElement("b"); t.textContent="Training: "+w.name; top.append(cb,t);
+    const sel=document.createElement("select"); sel.setAttribute("aria-label","Passende Aktivität");
+    const o0=document.createElement("option"); o0.value=""; o0.textContent="Bitte Aktivität wählen"; sel.appendChild(o0);
+    ACTS.forEach(([g,l])=>{ const og=document.createElement("optgroup"); og.label=g; l.forEach(([c,n])=>{ const o=document.createElement("option"); o.value=c; o.textContent=n; og.appendChild(o); }); sel.appendChild(og); });
+    if(w.compendium_code&&ACT_BY[w.compendium_code]) sel.value=w.compendium_code;
+    const dur=document.createElement("input"); dur.type="number"; dur.inputMode="numeric"; dur.value=w.duration_minutes||""; dur.placeholder="Minuten"; dur.setAttribute("aria-label","Dauer in Minuten");
+    const info=document.createElement("span"); info.className="small muted"; info.textContent="Dauer in Minuten"+(w.active_kcal!=null?" · "+nf(w.active_kcal)+" kcal laut Uhr/Ring":"");
+    box.append(top,sel,dur,info); r.appendChild(box); rows.push({cb,sel,dur,w});
+  });
+  if(res.notes){ const n=document.createElement("p"); n.className="small muted"; n.textContent="Hinweis: "+res.notes; r.appendChild(n); }
+  if(!steps&&!kcal&&!rows.length){ const n=document.createElement("p"); n.className="small"; n.style.color="var(--warn)"; n.textContent="Auf diesem Screenshot wurden keine Schritte, Trainings oder Aktivkalorien gefunden."; r.appendChild(n); return; }
+  const btns=document.createElement("div"); btns.className="row";
+  const ok=document.createElement("button"); ok.className="btn grow"; ok.type="button"; ok.textContent="Übernehmen";
+  const no=document.createElement("button"); no.className="btn ghost"; no.type="button"; no.textContent="Verwerfen";
+  no.onclick=()=>{ r.hidden=true; r.textContent=""; };
+  ok.onclick=()=>{
+    const k=date.value||todayKey(); if(k>todayKey()){ toast("Das Datum liegt in der Zukunft"); return; }
+    for(const x of rows){ if(x.cb.checked && !x.sel.value){ toast("Bitte für jedes Training eine Aktivität wählen"); return; } }
+    const d=day(k); let n=0;
+    if(steps&&steps.cb.checked){ const v=parseInt(steps.i.value,10); if(v>=0){ d.steps=v; n++; } }
+    if(kcal&&kcal.cb.checked){ const v=parseInt(kcal.i.value,10); if(v>=0){ d.deviceKcal=v; n++; } }
+    rows.forEach(x=>{ if(!x.cb.checked) return; const a=ACT_BY[x.sel.value], min=parseInt(x.dur.value,10); if(!a||!(min>0)) return;
+      d.acts.push({id:uid(),code:a.code,name:a.name,met:a.met,min,steps:0,kcal:x.w.active_kcal!=null?x.w.active_kcal:null,src:"screenshot"}); n++; });
+    persist("d-"+k); r.hidden=true; r.textContent=""; renderAll();
+    toast(n? (n+" Werte für "+(k===todayKey()?"heute":fmt(k))+" übernommen") : "Nichts ausgewählt");
+  };
+  btns.append(ok,no); r.appendChild(btns);
 }
 
 /* ---------- Verlauf ---------- */
@@ -823,6 +920,10 @@ $("act-form").onsubmit=e=>{ e.preventDefault();
   persist("d-"+todayKey()); renderAll(); toast("Aktivität eingetragen");
 };
 document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{ histRange=Number(b.dataset.range); renderHistory(); });
+$("imp-file").onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) runImport(f); };
+(()=>{ const c=impCfg(); $("imp-url").value=c.url||""; $("imp-code").value=c.code||"";
+  const save=()=>{ const u=$("imp-url").value.trim(); if(u && !/^https:\/\//.test(u)){ toast("Die Adresse muss mit https:// beginnen"); return; } impSave({url:u,code:$("imp-code").value.trim()}); toast("Gespeichert"); };
+  $("imp-url").onchange=save; $("imp-code").onchange=save; })();
 $("period-today").onclick=()=>addPeriod(todayKey());
 $("period-form").onsubmit=e=>{ e.preventDefault(); const v=$("period-date").value; if(!v){ toast("Bitte ein Datum wählen"); return; } addPeriod(v); $("period-date").value=""; };
 $("period-date").max=todayKey();
