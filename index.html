@@ -288,8 +288,8 @@ const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 const MON = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 
 const DEFAULTS = {
-  supps:[{id:"s1",name:"Vitamin D3",dose:"1000 IE"},{id:"s2",name:"Magnesium",dose:"300 mg"},{id:"s3",name:"Omega-3",dose:"1 Kapsel"}],
-  example:true, suppTime:"08:00", waterTimes:["11:00","17:00"], waterGoal:2000, stepGoal:8000, periodLen:5, cycleLen:null
+  supps:[{id:"s1",name:"Vitamin K2 + D3",dose:"1 Kapsel"},{id:"s2",name:"Magnesium",dose:"300 mg"},{id:"s3",name:"Omega-3",dose:"1 Kapsel"}],
+  example:true, k2added:true, suppTime:"08:00", waterTimes:["11:00","17:00"], waterGoal:2000, stepGoal:8000, periodLen:5, cycleLen:null
 };
 const S = { settings: clone(DEFAULTS), cycle:{starts:[]}, days:{} };
 
@@ -308,7 +308,7 @@ function day(k){ k=k||todayKey(); if(!S.days[k]) S.days[k]={taken:{},water:0,che
 function uid(){ return "s"+Math.random().toString(36).slice(2,9); }
 
 /* ---------- persistence: local cache + per-user db ---------- */
-function loadLocal(){ try{ const raw=localStorage.getItem(LS); if(raw){ const o=JSON.parse(raw); if(o.settings) S.settings=Object.assign(clone(DEFAULTS),o.settings); if(o.cycle) S.cycle=o.cycle; if(o.days) S.days=o.days; } }catch(e){} }
+function loadLocal(){ try{ const raw=localStorage.getItem(LS); if(raw){ const o=JSON.parse(raw); if(o.settings) S.settings=Object.assign(clone(DEFAULTS),o.settings); if(!o.settings.k2added){ S.settings.k2added=true; if(!S.settings.supps.some(x=>/K2/i.test(x.name||""))){ const d3=S.settings.supps.find(x=>/^Vitamin D3$/i.test(x.name||"")); if(d3){ d3.name="Vitamin K2 + D3"; d3.dose="1 Kapsel"; } else S.settings.supps.unshift({id:"k2d3",name:"Vitamin K2 + D3",dose:"1 Kapsel"}); } } if(o.cycle) S.cycle=o.cycle; if(o.days) S.days=o.days; } }catch(e){} }
 function saveLocal(){ try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){} }
 
 function persist(k){ saveLocal(); setSync("local"); }
