@@ -693,7 +693,8 @@ function renderEnergy(){
 
 /* ---------- Screenshot-Import ---------- */
 const IMP_LS="tagesbalance-import";
-function impCfg(){ try{ return JSON.parse(localStorage.getItem(IMP_LS)||"{}"); }catch(e){ return {}; } }
+const IMP_DEFAULT_URL="https://vilbdvufatiahtthogxf.supabase.co/functions/v1/screenshot-import";
+function impCfg(){ let c={}; try{ c=JSON.parse(localStorage.getItem(IMP_LS)||"{}"); }catch(e){} if(!c.url) c.url=IMP_DEFAULT_URL; return c; }
 function impSave(c){ try{ localStorage.setItem(IMP_LS,JSON.stringify(c)); }catch(e){} }
 function shrink(file){
   return new Promise((res,rej)=>{
