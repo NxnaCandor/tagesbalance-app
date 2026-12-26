@@ -60,6 +60,10 @@ header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:1
 .sync.ok i{background:var(--supp)} .sync.warn i{background:var(--warn)}
 .stack{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--surface);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;border:1px solid var(--line)}
+.tip-media{border-radius:14px;overflow:hidden;background:var(--sunk);aspect-ratio:1/1}
+#tip-src{color:var(--accent)}
+.tip-media img,.tip-media video{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+.tip-title{margin:0;font-size:1.08rem}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
 .alert{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
@@ -172,6 +176,15 @@ img{max-width:100%}
   <!-- HEUTE -->
   <section id="view-heute" class="stack">
     <div id="alerts" class="stack"></div>
+
+    <article class="card tip" aria-labelledby="h-tip">
+      <div class="card-head"><h2 id="h-tip">Tipp des Tages</h2><span class="tag" id="tip-cat" style="color:var(--accent)"></span></div>
+      <div class="tip-media" id="tip-media"></div>
+      <h3 class="tip-title" id="tip-title"></h3>
+      <p id="tip-text" style="margin:0"></p>
+      <p class="muted small" style="margin:0">Quelle: <a id="tip-src" target="_blank" rel="noopener"></a></p>
+      <button class="btn ghost" type="button" id="tip-next">Anderer Tipp</button>
+    </article>
 
     <article class="card" aria-labelledby="h-supp">
       <div class="card-head"><h2 id="h-supp">Supplements</h2><span class="tag num" id="supp-count" style="color:var(--supp)"></span></div>
@@ -389,6 +402,7 @@ img{max-width:100%}
 </div></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="tipps/tipps.js"></script>
 <script>
 (function(){
 const APP_LINK = location.origin+location.pathname.replace(/index\.html$/,"");
@@ -691,6 +705,24 @@ function renderEnergy(){
     b.onclick=()=>{ delete d.deviceKcal; persist("d-"+todayKey()); renderAll(); toast("Wieder mit Schätzung"); }; box.appendChild(b); }
 }
 
+/* ---------- Tipp des Tages ---------- */
+// Feste, zufällig gemischte Reihenfolge: jeden Tag ein anderer Tipp, alle kommen der Reihe nach dran
+const TIP_ORDER=(()=>{ const a=TIPPS.map((_,i)=>i); let x=20261226; const r=()=>((x=(x*1103515245+12345)%2147483648)/2147483648);
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; })();
+let tipIdx=null, tipDay=null;
+function renderTip(){
+  const tk=todayKey();
+  if(tipIdx==null||tipDay!==tk){ tipDay=tk; const n=Math.floor(parse(tk).getTime()/864e5); tipIdx=TIP_ORDER[((n%TIPPS.length)+TIPPS.length)%TIPPS.length]; }
+  const t=TIPPS[tipIdx], box=$("tip-media");
+  if(box.dataset.m!==t.m){ box.dataset.m=t.m; box.textContent="";
+    let el;
+    if(/\.mp4$/.test(t.m)){ el=document.createElement("video"); el.muted=true; el.loop=true; el.autoplay=true; el.playsInline=true; el.setAttribute("playsinline",""); el.preload="metadata"; el.poster="tipps/"+t.p; el.src="tipps/"+t.m; }
+    else { el=document.createElement("img"); el.src="tipps/"+t.m; el.loading="lazy"; }
+    el.alt="Foto: "+t.t; box.appendChild(el); }
+  $("tip-cat").textContent=t.k; $("tip-title").textContent=t.t; $("tip-text").textContent=t.x;
+  const a=$("tip-src"); a.textContent=t.q; a.href=t.u;
+}
+
 /* ---------- Screenshot-Import ---------- */
 try{ localStorage.removeItem("tagesbalance-import"); }catch(e){}
 /* Texterkennung (Tesseract.js, liegt in ocr/, läuft komplett im Browser) */
@@ -970,7 +1002,7 @@ function bindSettings(){
 /* ---------- wiring ---------- */
 function renderAll(){
   const tk=todayKey(); $("today-label").textContent=fmt(tk)+" "+parse(tk).getFullYear();
-  renderAlerts(); renderSupps(); renderWater(); renderSteps(); renderActs(); renderEnergy(); renderCycle(); renderSettingsForm(); if(!$("view-verlauf").hidden) renderHistory();
+  renderAlerts(); renderTip(); renderSupps(); renderWater(); renderSteps(); renderActs(); renderEnergy(); renderCycle(); renderSettingsForm(); if(!$("view-verlauf").hidden) renderHistory();
 }
 function route(){
   let v=(location.hash||"#heute").slice(1); if(!["heute","verlauf","zyklus","einstellungen"].includes(v)) v="heute";
@@ -997,6 +1029,7 @@ $("act-form").onsubmit=e=>{ e.preventDefault();
 };
 document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{ histRange=Number(b.dataset.range); renderHistory(); });
 $("imp-file").onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) runImport(f); };
+$("tip-next").onclick=()=>{ let i; do{ i=Math.floor(Math.random()*TIPPS.length); }while(i===tipIdx&&TIPPS.length>1); tipIdx=i; renderTip(); };
 $("imp-paste").onclick=async()=>{ const box=$("imp-paste-box"); box.hidden=false;
   try{ const t=navigator.clipboard&&navigator.clipboard.readText?await navigator.clipboard.readText():""; if(t&&t.trim()){ $("imp-text").value=t; showReview(parseFitnessText(t)); box.hidden=true; return; } }catch(e){}
   $("imp-text").focus(); };

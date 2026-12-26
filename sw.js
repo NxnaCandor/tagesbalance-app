@@ -1,7 +1,7 @@
 // Offline cache: the app keeps working without internet.
 // Network first and always revalidated, so updates show up right away.
-const CACHE = "tagesbalance-v8";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/apple-touch-icon.png"];
+const CACHE = "tagesbalance-v9";
+const FILES = ["./", "index.html", "manifest.webmanifest", "tipps/tipps.js", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" }))))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {

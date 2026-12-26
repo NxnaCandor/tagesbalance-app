@@ -17,3 +17,7 @@ Web-App fürs iPhone: Supplements abhaken, zweimal täglich Wasser-Check-in, Sch
 ## Screenshot-Import
 
 Schritte, Trainings und Aktivkalorien werden mit [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0) direkt im Browser aus einem Screenshot gelesen. Bibliothek und Sprachdaten (Deutsch, Englisch) liegen im Ordner `ocr/`. Das Bild verlässt das Gerät nicht.
+
+## Tipp des Tages
+
+Die Tipps stehen in `tipps/tipps.js`, jeweils mit Quelle. Die Fotos und Videos in `tipps/` wurden verkleinert und ohne Metadaten (z. B. GPS) gespeichert.
