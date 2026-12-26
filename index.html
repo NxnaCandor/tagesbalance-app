@@ -316,7 +316,15 @@ function setSync(){
   const el=$("sync"); el.className="sync ok"; el.querySelector("span").textContent="Auf diesem iPhone";
   $("storage-note").textContent="Deine Daten werden nur auf diesem Gerät gespeichert, nirgendwo sonst. Lege ab und zu eine Sicherung an.";
 }
-function connect(){ setSync(); if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+function connect(){
+  setSync();
+  if(!("serviceWorker" in navigator)) return;
+  const hadController=!!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(hadController && !reloaded){ reloaded=true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(reg=>{
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) reg.update().catch(()=>{}); });
+  }).catch(()=>{});
+}
 
 /* ---------- toast ---------- */
 let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove("show"),1800); }
