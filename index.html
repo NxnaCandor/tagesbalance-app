@@ -131,6 +131,19 @@ select{font:inherit;color:var(--ink);background:var(--sunk);border:1px solid var
 .three{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .src{font-size:.78rem;color:var(--muted)}
 .src a{color:inherit}
+/* history */
+.seg{display:flex;background:var(--sunk);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;padding:8px 6px;border-radius:9px;font-weight:600;font-size:.9rem;color:var(--muted);min-height:38px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink)}
+.avg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.avg .fact b{font-size:1.25rem}
+.day-list{display:flex;flex-direction:column;gap:6px}
+.day-list details{background:var(--surface);border:1px solid var(--line)}
+.day-list summary{display:flex;justify-content:space-between;gap:10px;list-style:none}
+.day-list summary::-webkit-details-marker{display:none}
+.day-list summary span:last-child{color:var(--muted);font-weight:500;font-size:.85rem;white-space:nowrap}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.9rem}
+.dl dt{color:var(--muted)} .dl dd{margin:0}
 /* tabbar */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
   padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:center}
@@ -221,6 +234,31 @@ img{max-width:100%}
       <div class="card-head"><h2 id="h-cyc-mini">Zyklus</h2><a href="#zyklus" class="tag" style="color:var(--cycle);text-decoration:none">Öffnen →</a></div>
       <p id="cycle-mini"></p>
     </article>
+  </section>
+
+  <!-- VERLAUF -->
+  <section id="view-verlauf" class="stack" hidden>
+    <div class="seg" role="group" aria-label="Zeitraum">
+      <button type="button" data-range="7" aria-pressed="true">7 Tage</button>
+      <button type="button" data-range="30" aria-pressed="false">30 Tage</button>
+      <button type="button" data-range="90" aria-pressed="false">90 Tage</button>
+    </div>
+    <div class="avg" id="hist-avg"></div>
+    <article class="card"><div class="card-head"><h2>Kalorienverbrauch</h2><span class="tag" style="color:var(--energy)">kcal pro Tag</span></div>
+      <svg class="chart" id="hc-kcal" viewBox="0 0 320 150" role="img" aria-label="Kalorienverbrauch pro Tag"></svg>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Grundbedarf</span><span><i style="background:var(--steps)"></i>Schritte</span><span><i style="background:var(--energy)"></i>Aktivitäten</span></div>
+      <p class="muted small" id="hc-kcal-note"></p>
+    </article>
+    <article class="card"><div class="card-head"><h2>Schritte</h2><span class="tag" style="color:var(--steps)">pro Tag</span></div>
+      <svg class="chart" id="hc-steps" viewBox="0 0 320 150" role="img" aria-label="Schritte pro Tag"></svg></article>
+    <article class="card"><div class="card-head"><h2>Wasser</h2><span class="tag" style="color:var(--water)">ml pro Tag</span></div>
+      <svg class="chart" id="hc-water" viewBox="0 0 320 150" role="img" aria-label="Wasser pro Tag"></svg></article>
+    <article class="card"><div class="card-head"><h2>Supplements</h2><span class="tag" style="color:var(--supp)">genommen</span></div>
+      <svg class="chart" id="hc-supp" viewBox="0 0 320 150" role="img" aria-label="Supplements pro Tag in Prozent"></svg></article>
+    <article class="card"><div class="card-head"><h2>Aktivitäten</h2><span class="tag" style="color:var(--energy)">Minuten pro Tag</span></div>
+      <svg class="chart" id="hc-act" viewBox="0 0 320 150" role="img" aria-label="Aktivitätsminuten pro Tag"></svg></article>
+    <h2 style="margin-top:6px">Tag für Tag</h2>
+    <div class="day-list" id="hist-days"></div>
   </section>
 
   <!-- ZYKLUS -->
@@ -331,6 +369,7 @@ img{max-width:100%}
 
 <nav class="tabs" aria-label="Bereiche"><div class="in">
   <a href="#heute" data-tab="heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Heute</a>
+  <a href="#verlauf" data-tab="verlauf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Verlauf</a>
   <a href="#zyklus" data-tab="zyklus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/><circle cx="12" cy="4" r="1.6" fill="currentColor"/></svg>Zyklus</a>
   <a href="#einstellungen" data-tab="einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einstellungen</a>
 </div></nav>
@@ -387,7 +426,11 @@ function uid(){ return "s"+Math.random().toString(36).slice(2,9); }
 function loadLocal(){ try{ const raw=localStorage.getItem(LS); if(raw){ const o=JSON.parse(raw); if(o.settings) S.settings=Object.assign(clone(DEFAULTS),o.settings); if(!o.settings.k2added){ S.settings.k2added=true; if(!S.settings.supps.some(x=>/K2/i.test(x.name||""))){ const d3=S.settings.supps.find(x=>/^Vitamin D3$/i.test(x.name||"")); if(d3){ d3.name="Vitamin K2 + D3"; d3.dose="1 Kapsel"; } else S.settings.supps.unshift({id:"k2d3",name:"Vitamin K2 + D3",dose:"1 Kapsel"}); } } if(o.cycle) S.cycle=o.cycle; if(o.days) S.days=o.days; } }catch(e){} }
 function saveLocal(){ try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){} }
 
-function persist(k){ saveLocal(); setSync("local"); }
+function persist(k){
+  if(k.startsWith("d-")){ const d=S.days[k.slice(2)], st=S.settings;
+    if(d){ d.suppTotal=st.supps.length; if(st.height&&st.weight&&st.birth&&st.sex) d.body={height:st.height,weight:st.weight,birth:st.birth,sex:st.sex}; } }
+  saveLocal(); setSync("local");
+}
 function setSync(){
   const el=$("sync"); el.className="sync ok"; el.querySelector("span").textContent="Auf diesem iPhone";
   $("storage-note").textContent="Deine Daten werden nur auf diesem Gerät gespeichert, nirgendwo sonst. Lege ab und zu eine Sicherung an.";
@@ -559,12 +602,22 @@ function addPeriod(k){
 
 /* ---------- Einstellungen ---------- */
 /* ---------- Aktivitäten & Kalorien ---------- */
-function ageYears(){ const b=S.settings.birth; if(!b) return null; const t=parse(todayKey()), d=parse(b); let a=t.getFullYear()-d.getFullYear(); if(t.getMonth()<d.getMonth()||(t.getMonth()===d.getMonth()&&t.getDate()<d.getDate())) a--; return a; }
+function ageYears(b,onKey){ b=b===undefined?S.settings.birth:b; if(!b) return null; const t=parse(onKey||todayKey()), d=parse(b); let a=t.getFullYear()-d.getFullYear(); if(t.getMonth()<d.getMonth()||(t.getMonth()===d.getMonth()&&t.getDate()<d.getDate())) a--; return a; }
 function bodyOk(){ const st=S.settings; return st.height>0 && st.weight>0 && ageYears()!=null && ageYears()>=10 && (st.sex==="w"||st.sex==="m"); }
 function bmr(){ const st=S.settings; return 10*st.weight + 6.25*st.height - 5*ageYears() + (st.sex==="m"?5:-161); }
 function actKcal(a){ const w=Number(S.settings.weight)||0; return Math.max(0,(a.met-1))*w*(a.min/60); }
 function stepKcal(d){ const w=Number(S.settings.weight)||0; const sportSteps=(d.acts||[]).reduce((s,a)=>s+(a.steps||0),0); const st=Math.max(0,(d.steps||0)-sportSteps); return (st/100)/60*(3-1)*w; }
 function fmtDur(min){ const h=Math.floor(min/60), m=min%60; return (h?h+" Std. ":"")+(m||!h?m+" Min.":"").trim(); }
+function bodyFor(k){ const d=S.days[k]; const b=(d&&d.body)||S.settings; return {height:b.height,weight:b.weight,birth:b.birth,sex:b.sex}; }
+function energyFor(k){
+  const b=bodyFor(k), d=S.days[k]||{steps:0,acts:[]}, age=ageYears(b.birth,k);
+  if(!(b.height>0&&b.weight>0&&age!=null&&(b.sex==="w"||b.sex==="m"))) return null;
+  const base=(10*b.weight+6.25*b.height-5*age+(b.sex==="m"?5:-161))*1.2;
+  const acts=(d.acts||[]); const sportSteps=acts.reduce((s,a)=>s+(a.steps||0),0);
+  const steps=(Math.max(0,(d.steps||0)-sportSteps)/100)/60*2*b.weight;
+  const act=acts.reduce((s,a)=>s+Math.max(0,a.met-1)*b.weight*(a.min/60),0);
+  return {base,steps,act,total:base+steps+act};
+}
 function renderActs(){
   const d=day(), ul=$("act-list"); ul.textContent="";
   d.acts.forEach(a=>{
@@ -618,6 +671,82 @@ function renderEnergy(){
   box.append(head,bar,rows,note);
 }
 
+/* ---------- Verlauf ---------- */
+let histRange=7;
+function hasData(d){ return d && ((d.steps||0)>0 || (d.water||0)>0 || Object.keys(d.taken||{}).length>0 || (d.acts||[]).length>0); }
+function barChart(svg, keys, series, opts){
+  svg.textContent="";
+  const W=320,H=150,top=12,base=124,h=base-top,n=keys.length;
+  const totals=keys.map((k,i)=>series.reduce((s,se)=>s+(se.vals[i]||0),0));
+  let max=Math.max(1,...totals, opts.goal?opts.goal*1.15:0); if(opts.max) max=opts.max;
+  // grid: 0, half, max
+  [0,.5,1].forEach(f=>{ const y=base-f*h; svgEl("line",{x1:30,x2:W,y1:y,y2:y,stroke:"var(--line)","stroke-width":1},svg);
+    const t=svgEl("text",{x:26,y:y+3,"text-anchor":"end","font-size":9,fill:"var(--muted)"},svg); t.textContent=opts.fmt(max*f); });
+  const x0=34, cw=(W-x0)/n, bw=Math.max(2,Math.min(26,cw*0.7));
+  keys.forEach((k,i)=>{
+    let y=base; const x=x0+i*cw+(cw-bw)/2;
+    series.forEach(se=>{ const v=se.vals[i]||0; if(!v) return; const bh=v/max*h; y-=bh;
+      svgEl("rect",{x,y,width:bw,height:Math.max(1,bh),fill:se.color,rx:n>40?1:3},svg); });
+    const step=n<=7?1:n<=30?5:15;
+    if(i===n-1 || (n-1-i)%step===0){ const d=parse(k); const t=svgEl("text",{x:x+bw/2,y:140,"text-anchor":"middle","font-size":9,fill:i===n-1?"var(--ink)":"var(--muted)","font-weight":i===n-1?700:500},svg);
+      t.textContent=n<=7?WD[d.getDay()]:d.getDate()+"."+(d.getMonth()+1)+"."; }
+  });
+  if(opts.goal){ const gy=base-opts.goal/max*h; svgEl("line",{x1:x0,x2:W,y1:gy,y2:gy,stroke:opts.goalColor,"stroke-dasharray":"4 4","stroke-width":1.2},svg);
+    const t=svgEl("text",{x:W-2,y:gy-4,"text-anchor":"end","font-size":9,fill:"var(--muted)"},svg); t.textContent="Ziel"; }
+}
+function renderHistory(){
+  document.querySelectorAll("[data-range]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.range)===histRange)));
+  const keys=[]; for(let i=histRange-1;i>=0;i--) keys.push(addDays(todayKey(),-i));
+  const D=keys.map(k=>S.days[k]);
+  const en=keys.map(k=>hasData(S.days[k])?energyFor(k):null);
+  const k1=v=>v>=1000?(Math.round(v/100)/10).toLocaleString("de-DE")+"k":nf(v);
+  barChart($("hc-kcal"),keys,[{vals:en.map(e=>e?e.base:0),color:"var(--accent)"},{vals:en.map(e=>e?e.steps:0),color:"var(--steps)"},{vals:en.map(e=>e?e.act:0),color:"var(--energy)"}],{fmt:k1});
+  $("hc-kcal-note").textContent = en.some(e=>e) ? "Tage ohne Einträge bleiben leer. Gerechnet wird mit den Körperdaten, die an dem Tag galten." : "Sobald Körperdaten und Einträge vorhanden sind, erscheint hier dein Verbrauch.";
+  barChart($("hc-steps"),keys,[{vals:D.map(d=>d?d.steps||0:0),color:"var(--steps)"}],{fmt:k1,goal:S.settings.stepGoal,goalColor:"var(--steps)"});
+  barChart($("hc-water"),keys,[{vals:D.map(d=>d?d.water||0:0),color:"var(--water)"}],{fmt:k1,goal:S.settings.waterGoal,goalColor:"var(--water)"});
+  const sp=D.map(d=>{ if(!d) return 0; const tot=d.suppTotal||S.settings.supps.length; return tot?Math.min(100,Object.keys(d.taken||{}).length/tot*100):0; });
+  barChart($("hc-supp"),keys,[{vals:sp,color:"var(--supp)"}],{fmt:v=>Math.round(v)+" %",max:100});
+  barChart($("hc-act"),keys,[{vals:D.map(d=>d?(d.acts||[]).reduce((s,a)=>s+a.min,0):0),color:"var(--energy)"}],{fmt:v=>Math.round(v)+""});
+
+  // averages over days with entries
+  const act=keys.filter(k=>hasData(S.days[k])), A=act.map(k=>S.days[k]);
+  const avg=f=>A.length?A.reduce((s,d)=>s+f(d),0)/A.length:0;
+  const enA=act.map(k=>energyFor(k)).filter(Boolean);
+  const box=$("hist-avg"); box.textContent="";
+  const stepGoalDays=A.filter(d=>(d.steps||0)>=S.settings.stepGoal).length, waterGoalDays=A.filter(d=>(d.water||0)>=S.settings.waterGoal).length;
+  const suppAll=A.filter(d=>{ const t=d.suppTotal||S.settings.supps.length; return t && Object.keys(d.taken||{}).length>=t; }).length;
+  const actMin=A.reduce((s,d)=>s+(d.acts||[]).reduce((x,a)=>x+a.min,0),0);
+  [["Ø Schritte",A.length?nf(avg(d=>d.steps||0)):"–",stepGoalDays+" von "+A.length+" Tagen Ziel erreicht"],
+   ["Ø Wasser",A.length?nf(avg(d=>d.water||0))+" ml":"–",waterGoalDays+" von "+A.length+" Tagen Ziel erreicht"],
+   ["Supplements",A.length?suppAll+" / "+A.length:"–","Tage mit allen Supplements"],
+   ["Ø Verbrauch",enA.length?nf(enA.reduce((s,e)=>s+e.total,0)/enA.length)+" kcal":"–","Sport gesamt: "+fmtDur(actMin)]
+  ].forEach(([l,v,sub])=>{ const d=document.createElement("div"); d.className="fact";
+    const a=document.createElement("span"); a.className="small muted"; a.textContent=l;
+    const b=document.createElement("b"); b.className="num"; b.textContent=v;
+    const c=document.createElement("span"); c.className="small muted"; c.textContent=sub;
+    d.append(a,b,c); box.appendChild(d); });
+  if(!A.length){ const p=document.createElement("p"); p.className="muted small"; p.style.gridColumn="1 / -1"; p.textContent="In diesem Zeitraum gibt es noch keine Einträge. Alles, was du unter Heute einträgst, erscheint hier."; box.appendChild(p); }
+
+  // day list: all days with data, newest first, within range
+  const list=$("hist-days"); list.textContent="";
+  act.slice().reverse().forEach(k=>{
+    const d=S.days[k], e=energyFor(k);
+    const det=document.createElement("details");
+    const sum=document.createElement("summary");
+    const s1=document.createElement("span"); s1.textContent=(k===todayKey()?"Heute, ":"")+fmt(k);
+    const s2=document.createElement("span"); s2.className="num"; s2.textContent=nf(d.steps||0)+" Schritte"+(e?" · "+nf(e.total)+" kcal":"");
+    sum.append(s1,s2); det.appendChild(sum);
+    const dl=document.createElement("dl"); dl.className="dl";
+    const tot=d.suppTotal||S.settings.supps.length;
+    const takenNames=Object.keys(d.taken||{}).map(id=>{ const x=S.settings.supps.find(s=>s.id===id); return x?x.name:"(gelöscht)"; });
+    const rows=[["Wasser",nf(d.water||0)+" ml"],["Supplements",Object.keys(d.taken||{}).length+" von "+tot+(takenNames.length?": "+takenNames.join(", "):"")],["Schritte",nf(d.steps||0)]];
+    (d.acts||[]).forEach(a=>rows.push(["Aktivität",a.name+", "+fmtDur(a.min)]));
+    if(e) rows.push(["Verbrauch",nf(e.base)+" Grundbedarf + "+nf(e.steps)+" Schritte + "+nf(e.act)+" Sport = "+nf(e.total)+" kcal"]);
+    rows.forEach(([a,b])=>{ const dt=document.createElement("dt"); dt.textContent=a; const dd=document.createElement("dd"); dd.textContent=b; dl.append(dt,dd); });
+    det.appendChild(dl); list.appendChild(det);
+  });
+}
+
 function renderSettingsForm(){
   const st=S.settings, box=$("supp-edit");
   if(!box.contains(document.activeElement)){
@@ -668,13 +797,14 @@ function bindSettings(){
 /* ---------- wiring ---------- */
 function renderAll(){
   const tk=todayKey(); $("today-label").textContent=fmt(tk)+" "+parse(tk).getFullYear();
-  renderAlerts(); renderSupps(); renderWater(); renderSteps(); renderActs(); renderEnergy(); renderCycle(); renderSettingsForm();
+  renderAlerts(); renderSupps(); renderWater(); renderSteps(); renderActs(); renderEnergy(); renderCycle(); renderSettingsForm(); if(!$("view-verlauf").hidden) renderHistory();
 }
 function route(){
-  let v=(location.hash||"#heute").slice(1); if(!["heute","zyklus","einstellungen"].includes(v)) v="heute";
-  ["heute","zyklus","einstellungen"].forEach(n=>{ $("view-"+n).hidden=n!==v; });
+  let v=(location.hash||"#heute").slice(1); if(!["heute","verlauf","zyklus","einstellungen"].includes(v)) v="heute";
+  ["heute","verlauf","zyklus","einstellungen"].forEach(n=>{ $("view-"+n).hidden=n!==v; });
   document.querySelectorAll("nav.tabs a").forEach(a=>{ if(a.dataset.tab===v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
-  $("page-title").textContent={heute:"Dein Tag",zyklus:"Zyklus",einstellungen:"Einstellungen"}[v];
+  $("page-title").textContent={heute:"Dein Tag",verlauf:"Verlauf",zyklus:"Zyklus",einstellungen:"Einstellungen"}[v];
+  if(v==="verlauf") renderHistory();
   window.scrollTo(0,0);
 }
 document.querySelectorAll("[data-water]").forEach(b=>b.onclick=()=>{ const d=day(); d.water=Math.max(0,d.water+Number(b.dataset.water)); persist("d-"+todayKey()); renderAll(); });
@@ -692,6 +822,7 @@ $("act-form").onsubmit=e=>{ e.preventDefault();
   $("act-h").value=""; $("act-m").value=""; $("act-steps").value="";
   persist("d-"+todayKey()); renderAll(); toast("Aktivität eingetragen");
 };
+document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{ histRange=Number(b.dataset.range); renderHistory(); });
 $("period-today").onclick=()=>addPeriod(todayKey());
 $("period-form").onsubmit=e=>{ e.preventDefault(); const v=$("period-date").value; if(!v){ toast("Bitte ein Datum wählen"); return; } addPeriod(v); $("period-date").value=""; };
 $("period-date").max=todayKey();
