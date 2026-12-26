@@ -13,3 +13,7 @@ Web-App fürs iPhone: Supplements abhaken, zweimal täglich Wasser-Check-in, Sch
 - Tägliche Erinnerungen laufen über die Apple-App *Erinnerungen* (Anleitung in der App unter *Einstellungen*).
 - Die Schritte trägt man aus der Health-App ein; Web-Apps dürfen Health-Daten nicht lesen.
 - Die Zyklus-Vorhersage ist eine Schätzung und nicht zur Verhütung geeignet.
+
+## Screenshot-Import
+
+Schritte, Trainings und Aktivkalorien werden mit [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache-2.0) direkt im Browser aus einem Screenshot gelesen. Bibliothek und Sprachdaten (Deutsch, Englisch) liegen im Ordner `ocr/`. Das Bild verlässt das Gerät nicht.

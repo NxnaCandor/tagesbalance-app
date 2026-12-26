@@ -211,9 +211,15 @@ img{max-width:100%}
 
     <article class="card" aria-labelledby="h-import">
       <div class="card-head"><h2 id="h-import">Aus Screenshot übernehmen</h2><span class="tag" style="color:var(--accent)">Apple Watch · Oura</span></div>
-      <p class="muted small" id="imp-intro">Lade einen Screenshot aus der Fitness-, Health- oder Oura-App hoch. Schritte, Trainings und Aktivkalorien werden ausgelesen, du prüfst sie und übernimmst sie.</p>
+      <p class="muted small" id="imp-intro">Lade einen Screenshot aus der Fitness-, Health- oder Oura-App hoch. Schritte, Trainings und Aktivkalorien werden direkt auf deinem iPhone ausgelesen, das Bild verlässt dein Gerät nicht. Du prüfst die Werte und übernimmst sie.</p>
       <label class="btn" for="imp-file" style="text-align:center;display:block" id="imp-btn">Screenshot auswählen</label>
       <input type="file" id="imp-file" accept="image/*" hidden>
+      <button class="btn ghost" type="button" id="imp-paste">Kopierten Text einfügen</button>
+      <div id="imp-paste-box" class="stack" style="gap:8px" hidden>
+        <p class="muted small">Genauer: Öffne den Screenshot in Fotos, halte den Finger auf den Text, tippe auf „Alle auswählen“ und „Kopieren“. Füge den Text dann hier ein.</p>
+        <textarea id="imp-text" rows="5" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);color:inherit" placeholder="Text hier einfügen"></textarea>
+        <button class="btn" type="button" id="imp-text-go">Werte heraussuchen</button>
+      </div>
       <div id="imp-review" class="stack" style="gap:10px" hidden></div>
     </article>
 
@@ -340,12 +346,6 @@ img{max-width:100%}
         <label class="f">Periodendauer (Tage)<input type="number" inputmode="numeric" id="period-len" min="2" max="10"></label>
       </div>
       <label class="f">Zykluslänge (leer = automatisch berechnen)<input type="number" inputmode="numeric" id="cycle-len" min="18" max="45" placeholder="automatisch"></label>
-    </article>
-    <article class="card">
-      <h2>Screenshot-Import</h2>
-      <p class="muted small">Der Screenshot wird zum Auslesen an deinen eigenen Server (Supabase) und von dort an Claude geschickt. Gespeichert wird er dort nicht.</p>
-      <label class="f">Server-Adresse<input type="url" id="imp-url" placeholder="https://….supabase.co/functions/v1/screenshot-import" autocomplete="off"></label>
-      <label class="f">Zugangscode<input type="password" id="imp-code" autocomplete="off" placeholder="wie in Supabase hinterlegt"></label>
     </article>
     <article class="card" id="reminders">
       <h2>Erinnerungen aufs iPhone</h2>
@@ -692,35 +692,110 @@ function renderEnergy(){
 }
 
 /* ---------- Screenshot-Import ---------- */
-const IMP_LS="tagesbalance-import";
-const IMP_DEFAULT_URL="https://vilbdvufatiahtthogxf.supabase.co/functions/v1/screenshot-import";
-function impCfg(){ let c={}; try{ c=JSON.parse(localStorage.getItem(IMP_LS)||"{}"); }catch(e){} if(!c.url) c.url=IMP_DEFAULT_URL; return c; }
-function impSave(c){ try{ localStorage.setItem(IMP_LS,JSON.stringify(c)); }catch(e){} }
-function shrink(file){
+try{ localStorage.removeItem("tagesbalance-import"); }catch(e){}
+/* Texterkennung (Tesseract.js, liegt in ocr/, läuft komplett im Browser) */
+let ocrWorker=null, ocrPct=null;
+function loadScript(src){ return new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src=src; sc.onload=res; sc.onerror=()=>rej(new Error("Die Texterkennung konnte nicht geladen werden. Beim ersten Mal braucht es Internet.")); document.head.appendChild(sc); }); }
+async function getOcr(){
+  if(ocrWorker) return ocrWorker;
+  if(!window.Tesseract) await loadScript("ocr/tesseract.min.js");
+  const base=new URL("ocr/",location.href).href;
+  ocrWorker=await Tesseract.createWorker(["deu","eng"],1,{ workerPath:base+"worker.min.js", corePath:base+"core/", langPath:base+"lang/", gzip:true,
+    logger:m=>{ if(ocrPct&&m.status==="recognizing text") ocrPct(Math.round(m.progress*100)); } });
+  return ocrWorker;
+}
+function prepImage(file){
   return new Promise((res,rej)=>{
     const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{ const max=1568, sc=Math.min(1,max/Math.max(img.width,img.height));
+    img.onload=()=>{ const sc=Math.min(2,2000/Math.max(img.width,img.height));
       const c=document.createElement("canvas"); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
-      res(c.toDataURL("image/jpeg",0.85).split(",")[1]); };
+      const g=c.getContext("2d"); g.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+      const id=g.getImageData(0,0,c.width,c.height), px=id.data; let sum=0;
+      for(let i=0;i<px.length;i+=4) sum+=0.299*px[i]+0.587*px[i+1]+0.114*px[i+2];
+      const dark=sum/(px.length/4)<128;
+      // Farbige Schrift (rote, grüne Ringwerte) bleibt so kräftig: im Dunkelmodus hellster Kanal, invertiert; im Hellmodus dunkelster Kanal
+      for(let i=0;i<px.length;i+=4){ let y=dark?255-Math.max(px[i],px[i+1],px[i+2]):Math.min(px[i],px[i+1],px[i+2]); y=Math.max(0,Math.min(255,(y-128)*1.4+128)); px[i]=px[i+1]=px[i+2]=y; }
+      g.putImageData(id,0,0); res(c); };
     img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error("Das Bild konnte nicht geöffnet werden.")); };
     img.src=url;
   });
 }
 function impStatus(text,busy){ const r=$("imp-review"); r.hidden=false; r.textContent=""; const p=document.createElement("p"); p.className=busy?"muted":"small"; p.style.color=busy?"":"var(--warn)"; p.textContent=text; r.appendChild(p); }
 async function runImport(file){
-  const cfg=impCfg();
-  if(!cfg.url||!cfg.code){ impStatus("Trag zuerst unter Einstellungen → Screenshot-Import die Server-Adresse und den Zugangscode ein.",false); return; }
-  impStatus("Screenshot wird ausgelesen …",true); $("imp-btn").textContent="Wird ausgelesen …";
+  impStatus("Texterkennung wird geladen …",true); $("imp-btn").textContent="Wird ausgelesen …";
   try{
-    const image=await shrink(file);
-    const activities=Object.values(ACT_BY).map(a=>({code:a.code,name:a.name}));
-    const r=await fetch(cfg.url,{method:"POST",headers:{"Content-Type":"application/json","x-access-code":cfg.code},body:JSON.stringify({image,media_type:"image/jpeg",activities})});
-    let data=null; try{ data=await r.json(); }catch(e){}
-    if(!r.ok) throw new Error((data&&data.error)||("Der Server antwortet mit Fehler "+r.status+"."));
-    showReview(data);
-  }catch(e){ impStatus((e&&e.message&&e.message!=="Failed to fetch")?e.message:"Der Server ist nicht erreichbar. Prüfe die Adresse und deine Internetverbindung.",false); }
+    const [w,canvas]=await Promise.all([getOcr(),prepImage(file)]);
+    ocrPct=p=>impStatus("Screenshot wird ausgelesen … "+p+" %",true);
+    const {data}=await w.recognize(canvas);
+    ocrPct=null;
+    showReview(parseFitnessText(data.text||""));
+  }catch(e){ ocrPct=null; impStatus((e&&e.message)||"Das Auslesen hat nicht geklappt.",false); }
   finally{ $("imp-btn").textContent="Screenshot auswählen"; $("imp-file").value=""; }
+}
+
+/* Werte aus erkanntem oder eingefügtem Text heraussuchen */
+const WK_MAP=[[/tischtennis|table ?tennis|ping ?pong/,"15660"],[/tennis/,"15675"],[/minigolf/,"15270"],[/golf/,"15255"],[/badminton/,"15030"],[/squash/,"15652"],
+ [/nordic/,"17302"],[/wander|hik(e|ing)/,"17082"],[/spazier|gehen|walk/,"17160"],[/lauf(en|band)?\b|run(ning)?\b|jogg/,"12020"],
+ [/spinning/,"01270"],[/indoor[- ]?(rad|cycl)|(rad|cycling)[^\n]{0,6}indoor|ergometer/,"01200"],[/mountainbike|mtb/,"01009"],[/e-?bike/,"01084"],[/radfahr|\brad\b|cycl|bike/,"01016"],
+ [/hiit|intervall/,"02210"],[/zirkel|circuit|functional|funktional/,"02032"],[/kraft|strength|gewicht/,"02054"],[/crosstrainer|ellipti/,"02048"],[/ruder|rowing|rower/,"02071"],[/stepper|stair/,"02065"],
+ [/zumba/,"02310"],[/aerobic/,"02000"],[/yoga/,"02175"],[/pilates/,"02105"],[/dehn|stretch|cool ?down|abkühl/,"02101"],
+ [/schwimm|swim/,"18310"],[/aqua|wassergymn/,"02120"],[/paddl|sup\b/,"18224"],[/kajak|kayak/,"18100"],
+ [/fußball|fussball|soccer/,"15610"],[/basketball/,"15055"],[/beachvolley/,"15725"],[/volleyball/,"15720"],[/tanz|dance/,"03042"],
+ [/langlauf|cross[- ]?country/,"19090"],[/ski/,"19075"],[/eislauf|skating/,"19030"],[/inline/,"15591"],[/reiten|riding/,"15370"],[/boulder/,"15534"],[/kletter|climb/,"15537"]];
+const NUM_RE=/\d{1,3}(?:[.,'\u00a0\u202f ]\d{3})+(?!\d)|\d+/;
+function toInt(str){ return parseInt(String(str).replace(/[^\d]/g,""),10); }
+function firstNum(str){ const m=String(str).match(NUM_RE); return m?toInt(m[0]):null; }
+function parseDur(t){
+  let m=t.match(/\b(\d{1,2}):([0-5]\d):([0-5]\d)\b/); if(m) return (+m[1])*60+(+m[2])+(+m[3]>=30?1:0);
+  m=t.match(/(\d{1,2})\s*(?:std\.?|stunden?|h|hr)\s*(?:(\d{1,2})\s*(?:min\.?|minuten|m)\b)?/i); if(m) return (+m[1])*60+(m[2]?+m[2]:0);
+  m=t.match(/(\d{1,3})\s*(?:min\.?|minuten)\b/i); if(m) return +m[1];
+  m=t.match(/\b(\d{1,2}):(\d{2})\s*[–—-]\s*(\d{1,2}):(\d{2})\b/); if(m){ let d=((+m[3])*60+(+m[4]))-((+m[1])*60+(+m[2])); if(d<0) d+=1440; if(d>0&&d<600) return d; }
+  m=t.match(/(?:^|\s)(\d{1,2}):([0-5]\d)(?:\s|$)/); if(m) return (+m[1])+(+m[2]>=30?1:0);
+  return null;
+}
+function kcalIn(t){
+  const lab=t.match(/aktiv[^\d]{0,25}(\d[\d.,\u00a0\u202f ]*)\s*(?:kcal|cal|kalorien)?/i); if(lab){ const v=firstNum(lab[1]); if(v!=null) return v; }
+  const m=t.match(/(\d{1,3}(?:[.,\u00a0\u202f ]\d{3})*|\d+)\s*(?:kcal|kcal\b|cal\b)/i); return m?toInt(m[1]):null;
+}
+const MONTHS={jan:1,januar:1,january:1,feb:2,februar:2,february:2,"mär":3,maerz:3,"märz":3,mar:3,march:3,apr:4,april:4,mai:5,may:5,jun:6,juni:6,june:6,jul:7,juli:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,okt:10,oktober:10,oct:10,october:10,nov:11,november:11,dez:12,dezember:12,dec:12,december:12};
+function parseDate(t){
+  const today=todayKey(); let y,mo,d,m;
+  if((m=t.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b/))){ d=+m[1]; mo=+m[2]; y=+m[3]; if(y<100) y+=2000; }
+  else if((m=t.match(/\b(\d{1,2})\.?\s+([a-zäö]{3,9})\.?(?:\s+(\d{4}))?/i)) && MONTHS[m[2].toLowerCase()]){ d=+m[1]; mo=MONTHS[m[2].toLowerCase()]; y=m[3]?+m[3]:null; }
+  else if((m=t.match(/\b([a-z]{3,9})\.?\s+(\d{1,2}),?(?:\s+(\d{4}))?/i)) && MONTHS[m[1].toLowerCase()]){ mo=MONTHS[m[1].toLowerCase()]; d=+m[2]; y=m[3]?+m[3]:null; }
+  else return null;
+  if(!(d>=1&&d<=31&&mo>=1&&mo<=12)) return null;
+  const pad=n=>String(n).padStart(2,"0");
+  if(!y){ y=+today.slice(0,4); if(`${y}-${pad(mo)}-${pad(d)}`>today) y--; }
+  const k=`${y}-${pad(mo)}-${pad(d)}`; return k<=today?k:null;
+}
+function parseFitnessText(raw){
+  const text=raw.replace(/\r/g,""), lines=text.split("\n").map(l=>l.trim()).filter(Boolean), low=lines.map(l=>l.toLowerCase());
+  const used=new Set(), workouts=[];
+  const wkCode=l=>{ for(const [re,c] of WK_MAP) if(re.test(l)) return c; return null; };
+  const isLabel=l=>/schritt|steps|bewegen|aktivkalorien|aktive (energie|kalorien)|active (energy|calories)|aktivitätskalorien|distanz|distance|stehen|trainieren/.test(l);
+  for(let i=0;i<lines.length;i++){
+    const l=low[i]; if(l.length>45||isLabel(l)) continue;
+    const code=wkCode(l); if(!code) continue;
+    let j=i+1; while(j<lines.length&&j<=i+8&&!wkCode(low[j])&&!/schritt|steps|bewegen|move\b|stehen|trainieren|distanz \(|zusammenfassung/.test(low[j])) j++;
+    const ctx=lines.slice(i,j).join("\n"), dur=parseDur(ctx);
+    if(dur==null||dur<=0||dur>600) continue;
+    const name=lines[i].replace(/[^\p{L}\p{N} ()+\-–.]/gu,"").trim()||ACT_BY[code].name;
+    if(workouts.some(w=>w.compendium_code===code&&w.duration_minutes===dur)) continue;
+    workouts.push({name,duration_minutes:dur,active_kcal:kcalIn(ctx),compendium_code:code});
+    for(let k=i;k<j;k++) used.add(k);
+  }
+  const findAfter=(re,skipUsed)=>{ for(let i=0;i<lines.length;i++){ if(skipUsed&&used.has(i)) continue; const mm=low[i].match(re); if(!mm) continue;
+      const after=lines[i].slice(mm.index+mm[0].length), before=lines[i].slice(0,mm.index);
+      let v=firstNum(after); if(v==null) v=firstNum(before.slice(-14)); if(v==null&&i+1<lines.length) v=firstNum(lines[i+1]);
+      if(v!=null) return v; } return null; };
+  let steps=findAfter(/schritte|steps/,false);
+  if(steps!=null&&(steps<0||steps>200000)) steps=null;
+  let kcal=findAfter(/bewegen|move\b|aktivkalorien|aktive energie|aktive kalorien|aktivitätskalorien|active energy|active calories/,true);
+  if(kcal!=null&&(kcal<0||kcal>10000)) kcal=null;
+  const source=/oura/i.test(text)?"Oura":/bewegen|trainieren|stehen|fitness/i.test(text)?"Apple Fitness":/health|gesundheit|aktive energie/i.test(text)?"Apple Health":"";
+  const notes=(steps==null&&kcal==null&&!workouts.length)?"":"Automatisch erkannt. Bitte vergleiche die Zahlen kurz mit dem Screenshot.";
+  return {source,date:parseDate(text),steps,active_kcal:kcal,workouts,notes};
 }
 function showReview(res){
   const r=$("imp-review"); r.hidden=false; r.textContent="";
@@ -922,9 +997,10 @@ $("act-form").onsubmit=e=>{ e.preventDefault();
 };
 document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{ histRange=Number(b.dataset.range); renderHistory(); });
 $("imp-file").onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) runImport(f); };
-(()=>{ const c=impCfg(); $("imp-url").value=c.url||""; $("imp-code").value=c.code||"";
-  const save=()=>{ const u=$("imp-url").value.trim(); if(u && !/^https:\/\//.test(u)){ toast("Die Adresse muss mit https:// beginnen"); return; } impSave({url:u,code:$("imp-code").value.trim()}); toast("Gespeichert"); };
-  $("imp-url").onchange=save; $("imp-code").onchange=save; })();
+$("imp-paste").onclick=async()=>{ const box=$("imp-paste-box"); box.hidden=false;
+  try{ const t=navigator.clipboard&&navigator.clipboard.readText?await navigator.clipboard.readText():""; if(t&&t.trim()){ $("imp-text").value=t; showReview(parseFitnessText(t)); box.hidden=true; return; } }catch(e){}
+  $("imp-text").focus(); };
+$("imp-text-go").onclick=()=>{ const t=$("imp-text").value; if(!t.trim()){ toast("Erst Text einfügen"); return; } showReview(parseFitnessText(t)); $("imp-paste-box").hidden=true; $("imp-text").value=""; };
 $("period-today").onclick=()=>addPeriod(todayKey());
 $("period-form").onsubmit=e=>{ e.preventDefault(); const v=$("period-date").value; if(!v){ toast("Bitte ein Datum wählen"); return; } addPeriod(v); $("period-date").value=""; };
 $("period-date").max=todayKey();
