@@ -1,1 +1,15 @@
-# tagesbalance-app
+# Tagesbalance
+
+Web-App fürs iPhone: Supplements abhaken, zweimal täglich Wasser-Check-in, Schritte eintragen und den Menstruationszyklus verfolgen.
+
+**App öffnen:** https://nxnacandor.github.io/tagesbalance-app/
+
+## Aufs iPhone holen
+1. Link oben in **Safari** öffnen.
+2. **Teilen** → **Zum Home-Bildschirm**.
+
+## Gut zu wissen
+- Alle Daten bleiben nur auf dem iPhone (lokaler Speicher). Unter *Einstellungen → Sicherung* lässt sich eine Sicherungsdatei speichern und wiederherstellen.
+- Tägliche Erinnerungen laufen über die Apple-App *Erinnerungen* (Anleitung in der App unter *Einstellungen*).
+- Die Schritte trägt man aus der Health-App ein; Web-Apps dürfen Health-Daten nicht lesen.
+- Die Zyklus-Vorhersage ist eine Schätzung und nicht zur Verhütung geeignet.
